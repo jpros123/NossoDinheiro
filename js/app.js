@@ -29,6 +29,7 @@ const ABAS = [
   { id: "resumo", nome: "Resumo", icone: '<path d="M4 13h6V4H4zm0 7h6v-5H4zm10 0h6v-9h-6zm0-16v5h6V4z"/>' },
   { id: "despesas", nome: "Despesas", icone: '<path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2zm2 5h6v2H9zm0 4h6v2H9z"/>' },
   { id: "rendas", nome: "Rendas", icone: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm1 4h-2v1.1A3 3 0 0 0 8.5 10c0 1.9 1.6 2.6 3.1 3 1.2.3 1.9.6 1.9 1.3s-.7 1.2-1.6 1.2c-1 0-1.8-.5-2-1.4H8.1a3.4 3.4 0 0 0 2.9 3V18h2v-1.1c1.6-.3 2.6-1.4 2.6-2.8 0-2-1.7-2.6-3.2-3-1.1-.3-1.8-.5-1.8-1.1 0-.6.6-1 1.4-1 .8 0 1.4.4 1.6 1.1h1.8A3.3 3.3 0 0 0 13 7.1z"/>' },
+  { id: "sobras", nome: "Sobras", icone: '<path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/>' },
   { id: "graficos", nome: "Gráficos", icone: '<path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/>' },
   { id: "ajustes", nome: "Ajustes", lateral: true, icone: '<path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>' }
 ];
@@ -154,7 +155,7 @@ function renderNav() {
 function renderTopo() {
   $("#rotulo-mes").textContent = rotuloMes(S.mes);
   $("#input-mes").value = S.mes;
-  $("#fab").hidden = S.aba === "ajustes" || S.aba === "graficos";
+  $("#fab").hidden = ["ajustes", "graficos", "sobras"].includes(S.aba);
   const online = navigator.onLine;
   const st = $("#status-sync");
   if (store.modo === "local") { st.textContent = "Local"; st.className = "status-sync local"; }
@@ -168,7 +169,7 @@ function render() {
   renderTopo();
   const c = calcMes(S.mes);
   const tela = $("#tela");
-  const telas = { resumo: telaResumo, despesas: telaDespesas, rendas: telaRendas, graficos: telaGraficos, ajustes: telaAjustes };
+  const telas = { resumo: telaResumo, despesas: telaDespesas, rendas: telaRendas, sobras: telaSobras, graficos: telaGraficos, ajustes: telaAjustes };
   tela.innerHTML = (telas[S.aba] || telaResumo)(c);
   if (S.aba === "graficos") desenharGraficos();
 }
@@ -375,6 +376,103 @@ function telaRendas(c) {
         <div class="linha-info" data-acao="editar-renda" data-id="${r.id}"><strong class="${r.recebido ? "riscado" : ""}">${esc(r.descricao)}</strong><small>${r.recebido ? "recebido" : "pendente"}</small>${linhaObs(r.obs)}</div>
         <span class="num">${brl(r.valor)}</span></div>`).join("") || vazio("Ninguém te deve nada este mês.")}
     </div>
+  </div>`;
+}
+
+// ---------- Sobras ----------
+function calcSobras() {
+  const hoje = mesHoje();
+  const fim = S.mes < hoje ? S.mes : hoje;
+  const todos = [...S.despesas, ...S.cartoes, ...S.rendas, ...S.faturas].map((x) => x.mes).filter(Boolean).sort();
+  const vazio = { linhas: [], contados: [], total: 0, media: 0, azul: 0, melhor: null, pior: null, inicio: null };
+  if (!todos.length) return vazio;
+
+  const ultimo = todos[todos.length - 1] > fim ? todos[todos.length - 1] : fim;
+  const linhas = [];
+  let acum = 0;
+  for (let m = todos[0]; m <= ultimo; m = somaMes(m, 1)) {
+    const ehFuturo = m > hoje;
+    if (!ehFuturo && m > fim) continue;
+    const c = calcMes(m);
+    if (!c.totalRendas && !c.totalDespesas) continue;
+    const l = { mes: m, rendas: c.totalRendas, despesas: c.totalDespesas, sobra: c.sobra, acum: null, estado: ehFuturo ? "previsto" : m === hoje ? "andamento" : "real" };
+    if (!ehFuturo) { acum += c.sobra; l.acum = acum; }
+    linhas.push(l);
+  }
+  const contados = linhas.filter((l) => l.estado !== "previsto");
+  if (!contados.length) return { ...vazio, linhas };
+  const total = contados[contados.length - 1].acum;
+  const ordenados = [...contados].sort((a, b) => b.sobra - a.sobra);
+  return {
+    linhas, contados, total,
+    media: total / contados.length,
+    azul: contados.filter((l) => l.sobra > 0).length,
+    melhor: ordenados[0], pior: ordenados[ordenados.length - 1],
+    inicio: contados[0].mes
+  };
+}
+
+const brlSinal = (v) => (v < 0 ? "-" : "+") + brl(Math.abs(v));
+const eixoK = (v) => (Math.abs(v) >= 1000 ? (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : String(Math.round(v)));
+
+function svgSobras(dados) {
+  if (!dados.length) return "";
+  const W = 600, H = 260, ml = 52, mr = 12, mt = 16, mb = 30;
+  const iw = W - ml - mr, ih = H - mt - mb;
+  const vals = dados.flatMap((d) => [d.sobra, d.acum, 0]);
+  let max = Math.max(...vals), min = Math.min(...vals);
+  if (max === min) { max += 1; min -= 1; }
+  const pad = (max - min) * 0.08; max += pad; if (min < 0) min -= pad;
+  const y = (v) => mt + ih - ((v - min) / (max - min)) * ih;
+  const passo = iw / dados.length, larg = Math.min(34, passo * 0.55);
+  const x = (i) => ml + passo * i + passo / 2;
+
+  const ticks = Array.from({ length: 5 }, (_, i) => min + ((max - min) * i) / 4);
+  const grade = ticks.map((t) => `<line class="sg-grade" x1="${ml}" x2="${W - mr}" y1="${y(t)}" y2="${y(t)}"/><text class="sg-eixo" x="${ml - 6}" y="${y(t) + 4}" text-anchor="end">${eixoK(t)}</text>`).join("");
+  const barras = dados.map((d, i) => {
+    const y0 = y(0), y1 = y(d.sobra);
+    return `<rect class="sg-barra ${d.sobra < 0 ? "neg" : "pos"}" x="${x(i) - larg / 2}" y="${Math.min(y0, y1)}" width="${larg}" height="${Math.max(Math.abs(y0 - y1), 1)}" rx="5"><title>${rotuloMes(d.mes)}: ${brlSinal(d.sobra)}</title></rect>`;
+  }).join("");
+  const pontos = dados.map((d, i) => `${x(i)},${y(d.acum)}`).join(" ");
+  const bolas = dados.map((d, i) => `<circle class="sg-ponto" cx="${x(i)}" cy="${y(d.acum)}" r="4"><title>Acumulado em ${rotuloMes(d.mes)}: ${brl(d.acum)}</title></circle>`).join("");
+  const rotulos = dados.map((d, i) => `<text class="sg-eixo" x="${x(i)}" y="${H - 9}" text-anchor="middle">${rotuloMes(d.mes, true)}</text>`).join("");
+  return `<svg class="sg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sobra do mês e acumulado">${grade}<line class="sg-zero" x1="${ml}" x2="${W - mr}" y1="${y(0)}" y2="${y(0)}"/>${barras}<polyline class="sg-linha" points="${pontos}"/>${bolas}${rotulos}</svg>`;
+}
+
+function telaSobras() {
+  const s = calcSobras();
+  if (!s.contados.length) {
+    return `<div class="cabecalho-tela"><div><h2>Sobras</h2><p class="sub">Soma do que sobrou ao final de cada mês</p></div></div>
+    <div class="cartao">${vazio("Ainda não há meses com rendas ou despesas para calcular as sobras.")}</div>`;
+  }
+  const badge = { previsto: `<span class="sob-badge previsto">previsto</span>`, andamento: `<span class="sob-badge andamento">em andamento</span>`, real: "" };
+  const linhas = [...s.linhas].reverse().map((l) => `
+    <button class="sob-linha ${l.estado === "previsto" ? "prev" : ""}" data-acao="abrir-mes" data-mes="${l.mes}">
+      <div class="sob-mes"><strong>${rotuloMes(l.mes)}</strong><small>Rendas ${brlCurto(l.rendas)} · Despesas ${brlCurto(l.despesas)}</small>${badge[l.estado]}</div>
+      <span class="num sob-val ${l.sobra < 0 ? "neg" : "pos"}">${brlSinal(l.sobra)}</span>
+      <span class="num sob-acum">${l.acum === null ? "—" : brl(l.acum)}</span>
+    </button>`).join("");
+
+  return `
+  <div class="cabecalho-tela"><div><h2>Sobras</h2><p class="sub">Soma do que sobrou ao final de cada mês · até ${rotuloMes(S.mes)}</p></div></div>
+  <div class="sobras-kpis">
+    <div class="kpi"><span>Média por mês</span><strong class="num">${brl(s.media)}</strong><small>sobra média</small></div>
+    <div class="kpi"><span>Meses no azul</span><strong class="num">${s.azul} de ${s.contados.length}</strong><small>${Math.round((s.azul / s.contados.length) * 100)}% dos meses</small></div>
+  </div>
+  <div class="kpi ${s.total < 0 ? "negativo" : "positivo"} sobra-total"><span>Total acumulado</span><strong class="num">${brl(s.total)}</strong><small>${s.contados.length} ${s.contados.length === 1 ? "mês" : "meses"} · desde ${rotuloMes(s.inicio, true)}</small></div>
+  <div class="pills">
+    <span class="pill">Melhor mês: <b>${rotuloMes(s.melhor.mes, true)} ${brlSinal(s.melhor.sobra)}</b></span>
+    <span class="pill">Pior mês: <b>${rotuloMes(s.pior.mes, true)} ${brlSinal(s.pior.sobra)}</b></span>
+  </div>
+  <div class="cartao">
+    <div class="cartao-titulo"><h3>Sobra do mês e acumulado</h3><small class="sg-legenda"><i class="b"></i>mês <i class="l"></i>acumulado</small></div>
+    ${svgSobras(s.contados)}
+  </div>
+  <div class="cartao">
+    <div class="cartao-titulo"><h3>Mês a mês</h3><small>toque para abrir o mês</small></div>
+    <div class="sob-cab"><span>Mês</span><span>Sobra do mês</span><span>Acumulado</span></div>
+    ${linhas}
+    <p class="dica sob-nota">Sobra = rendas − despesas do mês (o mesmo cálculo do Resumo, incluindo valores ainda a receber). Meses futuros aparecem como previsão e não entram na soma.</p>
   </div>`;
 }
 
