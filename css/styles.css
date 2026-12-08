@@ -430,4 +430,38 @@ h3 { font-weight: 700; letter-spacing: -.01em; }
 .secao-titulo { border-top: 1px solid var(--linha); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* ---------- Sobras ---------- */
+.sobras-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sobras-kpis .kpi:last-child { display: block; }
+.sobra-total { margin: 0; }
+.sobra-total strong { font-size: 2rem; }
 
+.sg { width: 100%; height: auto; display: block; }
+.sg-grade { stroke: var(--linha); stroke-width: 1; }
+.sg-zero { stroke: var(--texto-2); stroke-width: 1; opacity: .5; }
+.sg-eixo { fill: var(--texto-2); font-size: 11px; font-family: var(--fonte); }
+.sg-barra.pos { fill: var(--positivo); opacity: .85; }
+.sg-barra.neg { fill: var(--negativo); opacity: .85; }
+.sg-linha { fill: none; stroke: var(--reservado); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.sg-ponto { fill: var(--superficie); stroke: var(--reservado); stroke-width: 2.5; }
+.sg-legenda { display: inline-flex; align-items: center; gap: 6px; }
+.sg-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.sg-legenda i.b { background: var(--positivo); }
+.sg-legenda i.l { background: var(--reservado); margin-left: 6px; }
+
+.sob-cab, .sob-linha { display: grid; grid-template-columns: minmax(0, 1.5fr) auto auto; gap: 12px; align-items: center; }
+.sob-cab { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--texto-2); padding-bottom: 10px; border-bottom: 1px solid var(--linha); }
+.sob-cab span:not(:first-child) { text-align: right; }
+.sob-linha { width: 100%; text-align: left; border: 0; background: none; padding: 14px 0; border-bottom: 1px solid var(--linha); cursor: pointer; }
+.sob-linha:hover .sob-mes strong { color: var(--marca); }
+.sob-linha.prev { opacity: .6; }
+.sob-mes strong { display: block; font-weight: 700; }
+.sob-mes small { display: block; color: var(--texto-2); font-size: .78rem; margin-top: 2px; }
+.sob-val { font-weight: 700; text-align: right; }
+.sob-val.pos { color: var(--positivo); }
+.sob-val.neg { color: var(--negativo); }
+.sob-acum { font-weight: 700; text-align: right; min-width: 92px; }
+.sob-badge { display: inline-block; margin-top: 6px; padding: 2px 9px; border-radius: 999px; font-size: .7rem; font-weight: 700; }
+.sob-badge.previsto { background: var(--superficie-2); color: var(--texto-2); }
+.sob-badge.andamento { background: var(--pago-fundo); color: var(--positivo); }
+.sob-nota { margin: 14px 0 0; }
